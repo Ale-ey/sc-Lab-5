@@ -3,9 +3,14 @@
  */
 package twitter;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * SocialNetwork provides methods that operate on a social network.
@@ -41,7 +46,40 @@ public class SocialNetwork {
      *         either authors or @-mentions in the list of tweets.
      */
     public static Map<String, Set<String>> guessFollowsGraph(List<Tweet> tweets) {
-        throw new RuntimeException("not implemented");
+        Map<String, Set<String>> followsGraph = new HashMap<>();
+        
+        // Pattern to match @-mentions
+        // Matches @ followed by username (letters, digits, underscore, hyphen)
+        // Uses negative lookbehind to ensure @ is not preceded by alphanumeric or underscore
+        Pattern mentionPattern = Pattern.compile("(?<![A-Za-z0-9_])@([A-Za-z0-9_-]+)");
+        
+        for (Tweet tweet : tweets) {
+            String author = tweet.getAuthor().toLowerCase();
+            String text = tweet.getText();
+            
+            // Find all mentions in the tweet
+            Matcher matcher = mentionPattern.matcher(text);
+            Set<String> mentionedUsers = new HashSet<>();
+            
+            while (matcher.find()) {
+                String mentionedUser = matcher.group(1).toLowerCase();
+                
+                // Don't add self-mentions (users can't follow themselves)
+                if (!mentionedUser.equals(author)) {
+                    mentionedUsers.add(mentionedUser);
+                }
+            }
+            
+            // If there are any valid mentions, add them to the graph
+            if (!mentionedUsers.isEmpty()) {
+                // Get existing follows set or create new one
+                Set<String> follows = followsGraph.getOrDefault(author, new HashSet<>());
+                follows.addAll(mentionedUsers);
+                followsGraph.put(author, follows);
+            }
+        }
+        
+        return followsGraph;
     }
 
     /**
@@ -54,7 +92,32 @@ public class SocialNetwork {
      *         descending order of follower count.
      */
     public static List<String> influencers(Map<String, Set<String>> followsGraph) {
-        throw new RuntimeException("not implemented");
+        // Count followers for each user
+        Map<String, Integer> followerCount = new HashMap<>();
+        
+        // Initialize all users who are doing the following (keys in the graph)
+        for (String user : followsGraph.keySet()) {
+            followerCount.putIfAbsent(user, 0);
+        }
+        
+        // Count followers for each mentioned user
+        for (Map.Entry<String, Set<String>> entry : followsGraph.entrySet()) {
+            for (String followedUser : entry.getValue()) {
+                followerCount.put(followedUser, followerCount.getOrDefault(followedUser, 0) + 1);
+            }
+        }
+        
+        // Convert to list and sort by follower count (descending)
+        List<String> influencerList = new ArrayList<>(followerCount.keySet());
+        
+        // Sort in descending order of follower count
+        influencerList.sort((user1, user2) -> {
+            int count1 = followerCount.get(user1);
+            int count2 = followerCount.get(user2);
+            return Integer.compare(count2, count1); // Descending order
+        });
+        
+        return influencerList;
     }
 
 }
